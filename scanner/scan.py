@@ -119,7 +119,7 @@ if __name__ == "__main__":
         (ROOT / "tracks.local.json").write_text(json.dumps(out, ensure_ascii=False, indent=1))
         sys.exit(f"{len(tracks)} Tracks -> tracks.local.json (kein DAZER_PIN gesetzt, nichts veröffentlicht)")
     # Alles Kontobezogene kommt nur verschlüsselt ins Repo.
-    out["config"] = {k: os.environ[e] for k, e in {
+    out["config"] = {k: os.environ[e].strip() for k, e in {
         "spotifyClientId": "SPOTIFY_CLIENT_ID", "googleClientId": "GOOGLE_WEB_CLIENT_ID",
         "spotifyPlaylist": "SPOTIFY_PLAYLIST_ID", "youtubePlaylist": "YOUTUBE_PLAYLIST_ID"}.items()}
     (ROOT / "swipe/vault.json").write_text(json.dumps(encrypt(out, pin)))
