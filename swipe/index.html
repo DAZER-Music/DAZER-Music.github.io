@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>DAZER Swipe · neue Hardstyle-Tracks</title>
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#101216;--panel:#1b1f27;--card:#252a34;--line:#3a4252;--text:#eaeaea;--muted:#a9aebb;--red:#f2244e;--green:#22c55e}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:"Open Sans",system-ui,sans-serif}
+body{display:flex;flex-direction:column;max-width:560px;margin:0 auto;padding:0 14px env(safe-area-inset-bottom)}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 2px 10px}
+.logo{font-weight:800;font-size:1.4rem;letter-spacing:.12em}.logo span{color:var(--red)}
+.meta{color:var(--muted);font-size:.8rem;text-align:right}
+nav{display:flex;gap:6px;margin-bottom:12px}
+nav button{flex:1;background:var(--panel);color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:9px 0;font:600 .9rem inherit;cursor:pointer}
+nav button.on{color:var(--text);border-color:var(--red)}
+nav b{color:var(--red)}
+section{display:none;flex:1}section.on{display:flex;flex-direction:column}
+#deck{position:relative;flex:1;min-height:440px}
+.card{position:absolute;inset:0;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;touch-action:pan-y;user-select:none;will-change:transform}
+.card.back{transform:scale(.95) translateY(14px);opacity:.6}
+.card.fly{transition:transform .3s ease-out,opacity .3s}
+.card.snap{transition:transform .2s ease-out}
+.video{aspect-ratio:16/9;background:#000;position:relative}
+.video iframe,.video img{width:100%;height:100%;border:0;display:block;object-fit:cover}
+.play{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.35);cursor:pointer;color:#fff;font-size:3rem}
+.info{flex:1;padding:16px 18px;display:flex;flex-direction:column;gap:8px;cursor:grab}
+.info h2{margin:0;font-size:1.2rem;line-height:1.35}
+.tags{display:flex;flex-wrap:wrap;gap:6px;font-size:.8rem;color:var(--muted)}
+.tags span{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:2px 10px}
+.tags .star{color:var(--bg);background:var(--red);border-color:var(--red);font-weight:700}
+.hint{margin-top:auto;color:var(--muted);font-size:.8rem}
+.stamp{position:absolute;top:24px;padding:4px 14px;border:3px solid;border-radius:8px;font-weight:800;font-size:1.6rem;opacity:0;transform:rotate(-12deg);pointer-events:none;z-index:2}
+.stamp.yes{left:20px;color:var(--green)}.stamp.no{right:20px;color:var(--red);transform:rotate(12deg)}
+.controls{display:flex;justify-content:center;gap:22px;padding:16px 0}
+.controls button{width:64px;height:64px;border-radius:50%;border:2px solid var(--line);background:var(--panel);color:var(--text);font-size:1.6rem;cursor:pointer}
+.controls .no{border-color:var(--red);color:var(--red)}.controls .yes{border-color:var(--green);color:var(--green)}
+.controls .undo{width:48px;height:48px;align-self:center;font-size:1.1rem}
+.empty{color:var(--muted);text-align:center;margin:auto;padding:40px 10px;line-height:1.6}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.list img{width:80px;aspect-ratio:16/9;object-fit:cover;border-radius:6px}
+.list .t{flex:1;font-size:.9rem;line-height:1.35}.list .t small{color:var(--muted);display:block}
+.list a{color:var(--red);font-size:.8rem;font-weight:600;text-decoration:none;margin-right:8px}
+.ok{color:var(--green);font-size:.8rem;font-weight:600}.sp{color:var(--muted);font-size:.78rem}.sp.miss{color:var(--red)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.ghost.on{border-color:var(--red)}.age{color:var(--muted);font-size:.75rem}.age.old{color:var(--red)}.lock{color:var(--muted);padding:6px}
+.x{background:none;border:0;color:var(--muted);font-size:1.1rem;cursor:pointer;padding:6px}
+.row{display:flex;gap:8px;margin:10px 0}
+input[type=text]{flex:1;background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:10px;font:inherit}
+.btn{background:var(--red);color:#fff;border:0;border-radius:8px;padding:10px 16px;font:600 .9rem inherit;cursor:pointer}
+.btn.ghost{background:var(--panel);border:1px solid var(--line);color:var(--text)}
+label.tg{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:.85rem;margin-bottom:10px}
+p.note{color:var(--muted);font-size:.85rem;line-height:1.5}
+</style></head><body>
+<div id="lock" style="position:fixed;inset:0;background:var(--bg);z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px">
+  <div class="logo">DA<span>Z</span>ER</div>
+  <form id="pinForm" style="display:flex;gap:8px;width:100%;max-width:320px"><input type="password" id="pin" inputmode="numeric" autocomplete="current-password" placeholder="PIN" style="flex:1;background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:12px;font:inherit;text-align:center;letter-spacing:.3em"><button class="btn">Öffnen</button></form>
+  <p class="note" id="pinMsg"></p>
+</div>
+<header><div class="logo">DA<span>Z</span>ER <small style="font-weight:600;letter-spacing:0;font-size:.9rem;color:var(--muted)">Swipe</small></div><div class="meta" id="meta"></div></header>
+<nav><button data-tab="swipe" class="on">Swipen</button><button data-tab="picks">Auswahl <b id="nPicks">0</b></button><button data-tab="lists">Playlists</button><button data-tab="artists">Künstler</button></nav>
+
+<section id="swipe" class="on">
+  <label class="tg"><input type="checkbox" id="onlyArtists"> Nur Tracks meiner Künstler</label>
+  <div id="deck"></div>
+  <div class="controls"><button class="no" id="bNo" title="Nein (←)">✕</button><button class="undo" id="bUndo" title="Rückgängig (Backspace)">↺</button><button class="yes" id="bYes" title="Ja, in Playlist (→)">♥</button></div>
+</section>
+
+<section id="picks">
+  <div class="row"><button class="btn ghost" id="bSp">Spotify verbinden</button><button class="btn ghost" id="bYt">YouTube verbinden</button></div>
+  <ul class="list" id="pickList"></ul>
+  <div class="row"><button class="btn" id="bSync" disabled>In Playlists übernehmen</button></div>
+  <p class="note" id="syncMsg"></p>
+  <div class="row"><button class="btn" id="bExport">Auswahl als JSON speichern</button><button class="btn ghost" id="bCopy">Liste kopieren</button></div>
+  <p class="note">Die App fügt nur Tracks zu deinen zwei DAZER-Playlists hinzu. Sie löscht nichts und ändert nichts an deinen Konten. Prüf vor dem Übernehmen die Spotify-Treffer (falsch → ⊘ antippen). Die Anmeldung gilt nur, solange der Tab offen ist.</p>
+</section>
+
+<section id="lists">
+  <div class="row"><button class="btn ghost on" data-pl="sp">Spotify</button><button class="btn ghost" data-pl="yt">YouTube</button><button class="btn ghost" id="bReload" title="Neu laden">↻</button></div>
+  <div class="row"><input type="text" id="plLink" placeholder="Track per Link hinzufügen (Spotify- oder YouTube-Link)"><button class="btn" id="bPlAdd">+</button></div>
+  <div class="row"><button class="btn ghost" id="bOld">Älter als 1 Monat entfernen…</button></div>
+  <p class="note" id="plMsg"></p>
+  <ul class="list" id="plList"></ul>
+  <p class="note">Entfernen nimmt den Track nur aus der Playlist. Das Video oder der Song selbst bleibt unangetastet. Vor jedem Entfernen fragt die App nach. Tracks mit „DAZER“ im Namen sind geschützt.</p>
+</section>
+
+<section id="artists">
+  <div class="row"><input type="text" id="aNew" placeholder="Künstler hinzufügen, z. B. Rebelion"><button class="btn" id="bAdd">+</button></div>
+  <ul class="list" id="artistList"></ul>
+  <div class="row"><button class="btn ghost" id="bAExport">Liste exportieren</button><label class="btn ghost" style="text-align:center">Liste importieren<input type="file" id="aImport" accept=".json,.txt,application/json,text/plain" hidden></label></div>
+  <p class="note">Tracks dieser Künstler werden mit ★ markiert und zuerst angezeigt. Namen antippen zum Bearbeiten.</p>
+</section>
+
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script>
+const $=s=>document.querySelector(s), LS=localStorage;
+const load=(k,d)=>{try{return JSON.parse(LS.getItem(k))??d}catch{return d}}, save=(k,v)=>LS.setItem(k,JSON.stringify(v));
+let tracks=[], decisions=load('dz.decisions',{}), undoStack=[], artists=load('dz.artists',null);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=n=>n.toLocaleString('de-DE');
+const norm=s=>s.toLowerCase().normalize('NFKD').replace(/[^\w& ]/g,' ').replace(/\s+/g,' ');
+const matches=t=>{const n=' '+norm(t.title)+' ';return artists.filter(a=>n.includes(' '+norm(a).trim()+' '))};
+const cleanTitle=t=>t.replace(/&amp;/g,'&').replace(/\s*[|｜]\s*Official.*$/i,'').replace(/\s*\((Official|Hardstyle)[^)]*\)/gi,'').trim();
+
+let C={};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function unlock(pin,rawKey){
+  const v=await fetch('vault.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('Noch keine Daten. Der erste Scan ist noch nicht gelaufen.');return r.json()});
+  let key;
+  if(rawKey)key=await crypto.subtle.importKey('raw',unb64(rawKey),'AES-GCM',true,['decrypt']);
+  else{const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveKey']);
+    key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:unb64(v.salt),iterations:v.iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},true,['decrypt'])}
+  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(v.iv)},key,unb64(v.data)).catch(()=>{throw new Error('PIN falsch.')});
+  sessionStorage.setItem('dz.key',btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.exportKey('raw',key)))));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+async function init(d){
+  artists=artists||[];C=d.config;tracks=d.tracks;$('#lock').remove();
+  $('#meta').innerHTML=`${tracks.length} Tracks · letzte ${d.days} Tage<br>Stand ${new Date(d.generated).toLocaleDateString('de-DE')}`;
+  $('#onlyArtists').checked=load('dz.only',false);
+  renderAll();
+}
+function queue(){
+  let q=tracks.filter(t=>!decisions[t.id]).map(t=>({...t,hits:matches(t)}));
+  if($('#onlyArtists').checked)q=q.filter(t=>t.hits.length);
+  return q.sort((a,b)=>(b.hits.length>0)-(a.hits.length>0)||b.views-a.views);
+}
+function renderDeck(){
+  const q=queue(), deck=$('#deck');deck.innerHTML='';
+  if(!q.length){deck.innerHTML=`<div class="empty">Alles durchgeswiped. 🎉<br>Deine Auswahl findest du unter „Auswahl“.<br>Neue Tracks kommen mit dem nächsten Wochen-Scan.</div>`;return}
+  q.slice(0,2).reverse().forEach((t,i,arr)=>{
+    const top=i===arr.length-1, el=document.createElement('div');
+    el.className='card'+(top?'':' back');el.dataset.id=t.id;
+    el.innerHTML=`<div class="stamp yes">JA</div><div class="stamp no">NEIN</div>
+      <div class="video"><img src="https://i.ytimg.com/vi/${t.id}/hqdefault.jpg" alt=""><div class="play" title="Reinhören">▶</div></div>
+      <div class="info"><h2>${esc(cleanTitle(t.title))}</h2>
+      <div class="tags">${t.hits.map(a=>`<span class="star">★ ${esc(a)}</span>`).join('')}<span>${esc(t.channel)}</span><span>${fmt(t.views)} Views</span><span>${new Date(t.published).toLocaleDateString('de-DE')}</span><span>${Math.floor(t.duration/60)}:${String(t.duration%60).padStart(2,'0')}</span></div>
+      <div class="hint">▶ antippen zum Reinhören · hier wischen: rechts = Playlist, links = weg</div></div>`;
+    deck.appendChild(el);
+    if(top){el.querySelector('.play').onclick=()=>play(el,t);drag(el)}
+  });
+}
+function play(el,t){
+  const start=Math.min(60,Math.floor(t.duration/3));
+  el.querySelector('.video').innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${t.id}?autoplay=1&start=${start}&rel=0&playsinline=1" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
+}
+function drag(el){
+  const area=el.querySelector('.info');let x0=null,dx=0;
+  area.onpointerdown=e=>{x0=e.clientX;dx=0;area.setPointerCapture(e.pointerId);el.classList.remove('snap')};
+  area.onpointermove=e=>{if(x0===null)return;dx=e.clientX-x0;el.style.transform=`translateX(${dx}px) rotate(${dx/18}deg)`;
+    el.querySelector('.yes').style.opacity=Math.max(0,dx/100);el.querySelector('.no').style.opacity=Math.max(0,-dx/100)};
+  area.onpointerup=area.onpointercancel=()=>{if(x0===null)return;x0=null;
+    if(Math.abs(dx)>100)decide(dx>0?'yes':'no');else{el.classList.add('snap');el.style.transform='';el.querySelectorAll('.stamp').forEach(s=>s.style.opacity=0)}};
+}
+function decide(v){
+  const el=$('#deck .card:not(.back)');if(!el)return;
+  const id=el.dataset.id;decisions[id]={v,at:new Date().toISOString()};save('dz.decisions',decisions);undoStack.push(id);
+  el.classList.add('fly');el.querySelector('.'+v).style.opacity=1;
+  el.style.transform=`translateX(${v==='yes'?'':'-'}140%) rotate(${v==='yes'?20:-20}deg)`;
+  setTimeout(renderAll,250);
+}
+function undo(){const id=undoStack.pop()||Object.keys(decisions).sort((a,b)=>decisions[b].at.localeCompare(decisions[a].at))[0];if(!id)return;delete decisions[id];save('dz.decisions',decisions);renderAll()}
+function picks(){return tracks.filter(t=>decisions[t.id]?.v==='yes')}
+function renderPicks(){
+  const p=picks();$('#nPicks').textContent=p.filter(t=>!decisions[t.id].added).length;
+  $('#pickList').innerHTML=p.length?p.map(t=>{const d=decisions[t.id];
+    const sp=d.added?'':d.sp?`<span class="sp">Spotify: ${esc(d.sp.artists)} – ${esc(d.sp.name)}</span> <button class="x" data-nosp="${t.id}" title="Spotify-Treffer falsch">⊘</button><button class="x" data-setsp="${t.id}" title="Anderen Spotify-Link zuordnen">🔗</button>`:d.sp===false?`<span class="sp miss">nur YouTube (kein Spotify-Treffer)</span> <button class="x" data-setsp="${t.id}" title="Spotify-Link zuordnen">🔗</button>`:'';
+    return `<li><img src="https://i.ytimg.com/vi/${t.id}/mqdefault.jpg" alt=""><div class="t">${esc(cleanTitle(t.title))}<small>${esc(t.channel)} · ${fmt(t.views)} Views</small>
+    ${d.added?`<span class="ok">✓ übernommen (${[d.added.sp&&'Spotify',d.added.yt&&'YouTube'].filter(Boolean).join(' + ')})</span>`:sp}<br>
+    <a href="https://youtu.be/${t.id}" target="_blank" rel="noopener">YouTube</a><a href="${d.sp?esc(d.sp.url):'https://open.spotify.com/search/'+encodeURIComponent(cleanTitle(t.title))}" target="_blank" rel="noopener">Spotify</a></div>
+    ${d.added?'':`<button class="x" data-id="${t.id}" title="Aus Auswahl entfernen">✕</button>`}</li>`}).join(''):'<li class="empty">Noch nichts ausgewählt. Swipe nach rechts, um Tracks hinzuzufügen.</li>';
+  const open=p.filter(t=>!decisions[t.id].added);
+  $('#bSync').disabled=!open.length||!(tok.sp||tok.yt);
+  $('#bSync').textContent=open.length?`${open.length} Track${open.length>1?'s':''} in Playlists übernehmen`:'Alles übernommen';
+  $('#bSp').textContent=tok.sp?'Spotify ✓':'Spotify verbinden';$('#bYt').textContent=tok.yt?'YouTube ✓':'YouTube verbinden';
+}
+function renderArtists(){
+  $('#artistList').innerHTML=artists.map((a,i)=>`<li><div class="t" contenteditable="plaintext-only" data-i="${i}" spellcheck="false">${esc(a)}</div><button class="x" data-i="${i}" title="Löschen">✕</button></li>`).join('');
+}
+function renderAll(){renderDeck();renderPicks();renderArtists()}
+function download(name,obj){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(obj,null,1)],{type:'application/json'}));a.download=name;a.click()}
+
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button,section').forEach(x=>x.classList.remove('on'));b.classList.add('on');$('#'+b.dataset.tab).classList.add('on')});
+$('#bYes').onclick=()=>decide('yes');$('#bNo').onclick=()=>decide('no');$('#bUndo').onclick=undo;
+$('#onlyArtists').onchange=e=>{save('dz.only',e.target.checked);renderDeck()};
+document.onkeydown=e=>{if(e.target.matches('input,[contenteditable]')||!$('#swipe').classList.contains('on'))return;
+  if(e.key==='ArrowRight')decide('yes');else if(e.key==='ArrowLeft')decide('no');else if(e.key==='Backspace')undo();else if(e.key===' '){e.preventDefault();$('#deck .card:not(.back) .play')?.click()}};
+$('#pickList').onclick=async e=>{const {id,nosp,setsp}=e.target.dataset;
+  if(setsp){const u=prompt('Spotify-Link des richtigen Tracks einfügen:');const m=u&&u.match(/track[\/:]([A-Za-z0-9]{22})/);if(!m)return;
+    if(!tok.sp){msg('Bitte zuerst Spotify verbinden.');return}
+    try{const s=await api('sp','https://api.spotify.com/v1/tracks/'+m[1]);decisions[setsp].sp={uri:s.uri,name:s.name,artists:s.artists.map(a=>a.name).join(', '),url:s.external_urls.spotify}}catch(err){msg(err.message);return}}
+  else if(id){decisions[id].v='no'}else if(nosp){decisions[nosp].sp=false}else return;save('dz.decisions',decisions);renderAll()};
+$('#bExport').onclick=()=>download(`dazer-auswahl-${new Date().toISOString().slice(0,10)}.json`,{created:new Date().toISOString(),tracks:picks()});
+$('#bCopy').onclick=()=>navigator.clipboard.writeText(picks().map(t=>`${cleanTitle(t.title)} – https://youtu.be/${t.id}`).join('\n')).then(()=>{$('#bCopy').textContent='Kopiert ✓'});
+const addArtist=()=>{const v=$('#aNew').value.trim();if(v&&!artists.some(a=>a.toLowerCase()===v.toLowerCase())){artists.push(v);artists.sort((a,b)=>a.localeCompare(b));save('dz.artists',artists);renderAll()}$('#aNew').value=''};
+$('#bAdd').onclick=addArtist;$('#aNew').onkeydown=e=>{if(e.key==='Enter')addArtist()};
+$('#artistList').onclick=e=>{if(e.target.matches('button.x')&&confirm(`„${artists[e.target.dataset.i]}“ aus der Liste löschen?`)){artists.splice(e.target.dataset.i,1);save('dz.artists',artists);renderAll()}};
+$('#artistList').addEventListener('focusout',e=>{const i=e.target.dataset.i;if(i===undefined)return;const v=e.target.textContent.trim();if(v)artists[i]=v;else artists.splice(i,1);save('dz.artists',artists);renderAll()});
+$('#artistList').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur()}});
+$('#bAExport').onclick=()=>download('dazer-kuenstler.json',{artists});
+$('#aImport').onchange=async e=>{const f=e.target.files[0];if(!f)return;const txt=await f.text();let d;try{d=JSON.parse(txt)}catch{d=txt.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)}
+  const list=(Array.isArray(d)?d:d.artists||d.djs||d.selected||[]).map(x=>typeof x==='string'?x:x.name).filter(Boolean);
+  artists=[...new Set([...artists,...list])].sort((a,b)=>a.localeCompare(b));save('dz.artists',artists);renderAll();alert(`${list.length} Künstler importiert.`)};
+
+// ---------- Playlists: Login im Browser, nur Hinzufügen ----------
+const REDIRECT=location.origin+location.pathname, ss=sessionStorage;
+const tok={sp:ss.getItem('dz.sp'),yt:ss.getItem('dz.yt')};
+const b64u=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+async function spLogin(){
+  const v=b64u(crypto.getRandomValues(new Uint8Array(48))), st=b64u(crypto.getRandomValues(new Uint8Array(16)));
+  ss.setItem('dz.pkce',v);ss.setItem('dz.state',st);
+  const ch=b64u(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)));
+  location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({client_id:C.spotifyClientId,response_type:'code',redirect_uri:REDIRECT,
+    scope:'playlist-read-private playlist-modify-public playlist-modify-private',code_challenge_method:'S256',code_challenge:ch,state:st});
+}
+async function spCallback(){
+  const q=new URLSearchParams(location.search);if(!q.has('code')&&!q.has('error'))return;
+  history.replaceState(null,'',REDIRECT);
+  if(q.get('error')||q.get('state')!==ss.getItem('dz.state')){msg('Spotify-Login abgebrochen.');return}
+  const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
+    body:new URLSearchParams({grant_type:'authorization_code',code:q.get('code'),redirect_uri:REDIRECT,client_id:C.spotifyClientId,code_verifier:ss.getItem('dz.pkce')})}).then(r=>r.json());
+  if(r.access_token){tok.sp=r.access_token;ss.setItem('dz.sp',tok.sp);$('nav button[data-tab=picks]').click();matchSpotify()}else msg('Spotify-Login fehlgeschlagen: '+(r.error_description||r.error));
+}
+function ytLogin(){
+  if(!window.google?.accounts){msg('Google-Login lädt noch, bitte gleich nochmal.');return}
+  google.accounts.oauth2.initTokenClient({client_id:C.googleClientId,scope:'https://www.googleapis.com/auth/youtube',
+    callback:r=>{if(r.access_token){tok.yt=r.access_token;ss.setItem('dz.yt',tok.yt);renderPicks()}else msg('YouTube-Login fehlgeschlagen.')}}).requestAccessToken();
+}
+async function api(kind,url,opt={}){
+  const r=await fetch(url,{...opt,headers:{Authorization:'Bearer '+tok[kind],'Content-Type':'application/json',...opt.headers}});
+  if(r.status===401){tok[kind]=null;ss.removeItem('dz.'+kind);renderPicks();throw new Error((kind==='sp'?'Spotify':'YouTube')+'-Login abgelaufen, bitte neu verbinden.')}
+  if(!r.ok)throw new Error(`${kind==='sp'?'Spotify':'YouTube'} ${r.status}: ${(await r.text()).slice(0,200)}`);
+  return r.status===204?{}:r.json();
+}
+const spQuery=t=>cleanTitle(t.title).replace(/\[.*?\]|\((?![^)]*(edit|remix|mix))[^)]*\)|official.*|videoclip|visualizer|video|lyrics?/gi,'').replace(/[|｜#†].*/,'').replace(/\s+ft\.?\s+/i,' ').replace(/[-–]/g,' ').trim();
+async function matchSpotify(){
+  if(!tok.sp)return;
+  for(const t of picks()){const d=decisions[t.id];if(d.added||d.sp!==undefined)continue;
+    try{const r=await api('sp','https://api.spotify.com/v1/search?'+new URLSearchParams({q:spQuery(t),type:'track',limit:1}));
+      const s=r.tracks.items[0];d.sp=s?{uri:s.uri,name:s.name,artists:s.artists.map(a=>a.name).join(', '),url:s.external_urls.spotify}:false;
+    }catch(e){msg(e.message);break}}
+  save('dz.decisions',decisions);renderPicks();
+}
+async function sync(){
+  const open=picks().filter(t=>!decisions[t.id].added);if(!open.length)return;
+  const lines=open.map(t=>'• '+cleanTitle(t.title)).join('\n');
+  if(!confirm(`${open.length} Tracks hinzufügen zu:\n${tok.sp?'✓ Spotify-Playlist\n':''}${tok.yt?'✓ YouTube-Playlist\n':''}\n${lines}`))return;
+  $('#bSync').disabled=true;msg('Übernehme…');
+  try{
+    let haveYt=new Set(),haveSp=new Set();
+    if(tok.yt){let pt='';do{const r=await api('yt','https://www.googleapis.com/youtube/v3/playlistItems?'+new URLSearchParams({part:'contentDetails',playlistId:C.youtubePlaylist,maxResults:50,...(pt?{pageToken:pt}:{})}));
+      r.items.forEach(i=>haveYt.add(i.contentDetails.videoId));pt=r.nextPageToken}while(pt)}
+    if(tok.sp){let u=`https://api.spotify.com/v1/playlists/${C.spotifyPlaylist}/items?limit=50`;while(u){const r=await api('sp',u);r.items.forEach(i=>(i.item||i.track)&&haveSp.add((i.item||i.track).uri));u=r.next}}
+    const spAdd=[];
+    for(const t of open){const d=decisions[t.id],res={yt:false,sp:false};
+      if(tok.yt){if(!haveYt.has(t.id))await api('yt','https://www.googleapis.com/youtube/v3/playlistItems?part=snippet',{method:'POST',
+        body:JSON.stringify({snippet:{playlistId:C.youtubePlaylist,resourceId:{kind:'youtube#video',videoId:t.id}}})});res.yt=true}
+      if(tok.sp&&d.sp){if(!haveSp.has(d.sp.uri))spAdd.push(d.sp.uri);res.sp=true}
+      if(res.yt||res.sp){d.added=res;d.addedAt=new Date().toISOString()}save('dz.decisions',decisions)}
+    if(spAdd.length)await api('sp',`https://api.spotify.com/v1/playlists/${C.spotifyPlaylist}/items`,{method:'POST',body:JSON.stringify({uris:spAdd})});
+    msg(`Fertig: ${open.length} Tracks übernommen.`+(tok.yt?'':' YouTube war nicht verbunden.')+(tok.sp?'':' Spotify war nicht verbunden.'));
+  }catch(e){msg('Fehler: '+e.message)}
+  renderPicks();
+}
+function msg(t){$('#syncMsg').textContent=t}
+$('#bSp').onclick=()=>tok.sp?matchSpotify():spLogin();$('#bYt').onclick=ytLogin;$('#bSync').onclick=sync;
+
+// ---------- Tab Playlists: anzeigen, per Link hinzufügen, entfernen ----------
+let plCur='sp', plData={sp:null,yt:null};
+const MONTH=30*864e5, isOld=x=>Date.now()-new Date(x.added)>MONTH, isDazer=x=>/dazer/i.test(x.title);
+async function loadPl(kind){
+  if(!tok[kind]){plData[kind]=null;return}
+  const out=[];
+  if(kind==='sp'){let u=`https://api.spotify.com/v1/playlists/${C.spotifyPlaylist}/items?limit=50`;
+    while(u){const r=await api('sp',u);r.items.forEach(i=>{const t=i.item||i.track;if(t)out.push({key:t.uri,uri:t.uri,title:`${t.artists?.map(a=>a.name).join(', ')} – ${t.name}`,added:i.added_at,url:t.external_urls?.spotify,img:t.album?.images?.at(-1)?.url})});u=r.next}}
+  else{let pt='';do{const r=await api('yt','https://www.googleapis.com/youtube/v3/playlistItems?'+new URLSearchParams({part:'snippet,contentDetails',playlistId:C.youtubePlaylist,maxResults:50,...(pt?{pageToken:pt}:{})}));
+    r.items.forEach(i=>out.push({key:i.id,itemId:i.id,videoId:i.contentDetails.videoId,title:i.snippet.title,added:i.snippet.publishedAt,url:'https://youtu.be/'+i.contentDetails.videoId,img:i.snippet.thumbnails?.default?.url}));pt=r.nextPageToken}while(pt)}
+  plData[kind]=out.sort((a,b)=>b.added.localeCompare(a.added));
+}
+async function renderPl(reload){
+  const k=plCur;document.querySelectorAll('[data-pl]').forEach(b=>b.classList.toggle('on',b.dataset.pl===k));
+  if(!tok[k]){$('#plList').innerHTML=`<li class="empty">Erst ${k==='sp'?'Spotify':'YouTube'} im Tab „Auswahl“ verbinden.</li>`;return}
+  try{if(reload||!plData[k]){$('#plMsg').textContent='Lade…';await loadPl(k)}$('#plMsg').textContent=`${plData[k].length} Tracks in der ${k==='sp'?'Spotify':'YouTube'}-Playlist`}catch(e){$('#plMsg').textContent=e.message;return}
+  $('#plList').innerHTML=plData[k].map(x=>`<li>${x.img?`<img src="${esc(x.img)}" alt="">`:''}<div class="t"><a href="${esc(x.url||'#')}" target="_blank" rel="noopener" style="color:var(--text);font-size:.9rem;font-weight:400">${esc(x.title)}</a>
+    <small class="age ${isOld(x)?'old':''}">hinzugefügt ${new Date(x.added).toLocaleDateString('de-DE')}${isOld(x)?' · älter als 1 Monat':''}</small></div>
+    ${isDazer(x)?'<span class="lock" title="DAZER-Track, geschützt">🔒</span>':`<button class="x" data-rm="${esc(x.key)}" title="Aus Playlist entfernen">✕</button>`}</li>`).join('')||'<li class="empty">Playlist ist leer.</li>';
+}
+async function removeFromPl(kind,list){
+  if(kind==='yt'){for(const x of list)await api('yt','https://www.googleapis.com/youtube/v3/playlistItems?id='+encodeURIComponent(x.itemId),{method:'DELETE'})}
+  else for(let i=0;i<list.length;i+=100){const u=list.slice(i,i+100).map(x=>({uri:x.uri}));
+    await api('sp',`https://api.spotify.com/v1/playlists/${C.spotifyPlaylist}/items`,{method:'DELETE',body:JSON.stringify({items:u,tracks:u})})}
+  const keys=new Set(list.map(x=>x.key));plData[kind]=plData[kind].filter(x=>!keys.has(x.key));
+}
+async function confirmRemove(list){
+  const k=plCur,name=k==='sp'?'Spotify':'YouTube';list=list.filter(x=>!isDazer(x));if(!list.length){$('#plMsg').textContent='Nichts zu entfernen.';return}
+  if(!confirm(`${list.length} Track${list.length>1?'s':''} aus deiner ${name}-Playlist entfernen?\n\n${list.map(x=>'• '+x.title).join('\n')}`))return;
+  try{await removeFromPl(k,list);$('#plMsg').textContent=`${list.length} entfernt.`}catch(e){$('#plMsg').textContent='Fehler: '+e.message}
+  renderPl();
+}
+async function addByLink(){
+  const v=$('#plLink').value.trim();const sp=v.match(/track[\/:]([A-Za-z0-9]{22})/),yt=v.match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/);
+  if(!sp&&!yt){$('#plMsg').textContent='Das ist kein Spotify-Track- oder YouTube-Video-Link.';return}
+  const k=sp?'sp':'yt';if(!tok[k]){$('#plMsg').textContent=`Bitte zuerst ${sp?'Spotify':'YouTube'} im Tab „Auswahl“ verbinden.`;return}
+  try{
+    if(sp){const t=await api('sp','https://api.spotify.com/v1/tracks/'+sp[1]);
+      if(!confirm(`Zur Spotify-Playlist hinzufügen?\n\n${t.artists.map(a=>a.name).join(', ')} – ${t.name}`))return;
+      await loadPl('sp');if(plData.sp.some(x=>x.uri===t.uri)){$('#plMsg').textContent='Ist schon in der Playlist.';return}
+      await api('sp',`https://api.spotify.com/v1/playlists/${C.spotifyPlaylist}/items`,{method:'POST',body:JSON.stringify({uris:[t.uri]})})}
+    else{const r=await api('yt','https://www.googleapis.com/youtube/v3/videos?part=snippet&id='+yt[1]);const t=r.items[0];if(!t){$('#plMsg').textContent='Video nicht gefunden.';return}
+      if(!confirm(`Zur YouTube-Playlist hinzufügen?\n\n${t.snippet.title}`))return;
+      await loadPl('yt');if(plData.yt.some(x=>x.videoId===yt[1])){$('#plMsg').textContent='Ist schon in der Playlist.';return}
+      await api('yt','https://www.googleapis.com/youtube/v3/playlistItems?part=snippet',{method:'POST',body:JSON.stringify({snippet:{playlistId:C.youtubePlaylist,resourceId:{kind:'youtube#video',videoId:yt[1]}}})})}
+    $('#plLink').value='';plCur=k;await renderPl(true);$('#plMsg').textContent='Hinzugefügt ✓';
+  }catch(e){$('#plMsg').textContent='Fehler: '+e.message}
+}
+document.querySelectorAll('[data-pl]').forEach(b=>b.onclick=()=>{plCur=b.dataset.pl;renderPl()});
+$('#bReload').onclick=()=>renderPl(true);$('#bPlAdd').onclick=addByLink;$('#plLink').onkeydown=e=>{if(e.key==='Enter')addByLink()};
+$('#bOld').onclick=()=>plData[plCur]&&confirmRemove(plData[plCur].filter(isOld));
+$('#plList').onclick=e=>{const k=e.target.dataset.rm;if(k)confirmRemove(plData[plCur].filter(x=>x.key===k))};
+document.querySelector('nav button[data-tab=lists]').addEventListener('click',()=>renderPl());
+async function start(pin){
+  try{await init(await unlock(pin,pin?null:sessionStorage.getItem('dz.key')));await spCallback();await matchSpotify()}
+  catch(e){sessionStorage.removeItem('dz.key');$('#pinMsg').textContent=e.message;$('#pin').value=''}
+}
+$('#pinForm').onsubmit=e=>{e.preventDefault();$('#pinMsg').textContent='Prüfe…';start($('#pin').value)};
+if(sessionStorage.getItem('dz.key'))start();
+</script>
+</body></html>
