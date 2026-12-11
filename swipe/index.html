@@ -266,7 +266,12 @@ function ytLogin(){
 async function api(kind,url,opt={}){
   const r=await fetch(url,{...opt,headers:{Authorization:'Bearer '+tok[kind],'Content-Type':'application/json',...opt.headers}});
   if(r.status===401){tok[kind]=null;ss.removeItem('dz.'+kind);renderPicks();throw new Error((kind==='sp'?'Spotify':'YouTube')+'-Login abgelaufen, bitte neu verbinden.')}
-  if(!r.ok)throw new Error(`${kind==='sp'?'Spotify':'YouTube'} ${r.status}: ${(await r.text()).slice(0,200)}`);
+  if(!r.ok){const txt=await r.text(),P=kind==='sp'?'Spotify':'YouTube';
+    if(/premium subscription required/i.test(txt))throw new Error('Spotify blockiert gerade alle Anfragen: Das Konto, dem die Spotify-Entwickler-App gehört, braucht ein aktives Premium-Abo. Nach einer Änderung am Abo kann es ein paar Stunden dauern, bis es wieder geht.');
+    if(/quota/i.test(txt))throw new Error('YouTube-Tageskontingent ist aufgebraucht. Morgen geht es wieder.');
+    if(r.status===403)throw new Error(`${P} verweigert den Zugriff (403). Bitte neu verbinden. Details: ${txt.slice(0,150)}`);
+    if(r.status===404)throw new Error(`${P}: Playlist oder Track nicht gefunden. Stimmt die Playlist-ID im Secret?`);
+    throw new Error(`${P}-Fehler ${r.status}: ${txt.slice(0,150)}`)}
   return r.status===204?{}:r.json();
 }
 const spQuery=t=>cleanTitle(t.title).replace(/\[.*?\]|\((?![^)]*(edit|remix|mix))[^)]*\)|official.*|videoclip|visualizer|video|lyrics?/gi,'').replace(/[|｜#†].*/,'').replace(/\s+ft\.?\s+/i,' ').replace(/[-–]/g,' ').trim();
@@ -346,7 +351,8 @@ async function renderPl(reload){
   const k=plCur,name=k==='sp'?'Spotify':'YouTube';document.querySelectorAll('[data-pl]').forEach(b=>b.classList.toggle('on',b.dataset.pl===k));
   if(!tok[k]){$('#plMsg').textContent='';$('#plList').innerHTML=`<li class="empty">Um deine ${name}-Playlist zu sehen, melde dich an.<br><br><button class="btn" id="plConnect">Mit ${name} verbinden</button></li>`;
     $('#plConnect').onclick=()=>{sessionStorage.setItem('dz.tab','lists');k==='sp'?spLogin():ytLogin()};return}
-  try{if(reload||!plData[k]){$('#plMsg').textContent='Lade…';await loadPl(k)}}catch(e){$('#plMsg').textContent='Fehler: '+e.message;return}
+  $('#plList').innerHTML='';
+  try{if(reload||!plData[k]){$('#plMsg').textContent='Lade…';plData[k]=null;await loadPl(k)}}catch(e){plData[k]=null;$('#plMsg').textContent='';$('#plList').innerHTML=`<li class="empty" style="color:var(--red)">${esc(e.message)}</li>`;return}
   let list=[...plData[k]];const sort=$('#plSort').value;
   if(sort==='new')list.sort((a,b)=>b.added.localeCompare(a.added));else if(sort==='old')list.sort((a,b)=>a.added.localeCompare(b.added));
   $('#plMsg').textContent=`${plData[k].length} Tracks in deiner ${name}-Playlist · ${plData[k].filter(isOld).length} älter als 1 Monat`;
