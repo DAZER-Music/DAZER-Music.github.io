@@ -98,7 +98,11 @@ def encrypt(obj, pin):
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
     from cryptography.hazmat.primitives import hashes
-    salt, iv = os.urandom(16), os.urandom(12)
+    # Salt bleibt über Scans gleich, damit die App nach einem Scan ohne neue PIN-Eingabe weiterläuft
+    # (neuer zufälliger IV pro Verschlüsselung). Bei PIN-Wechsel vault.json löschen -> neues Salt.
+    old = ROOT / "swipe/vault.json"
+    salt = base64.b64decode(json.loads(old.read_text())["salt"]) if old.exists() else os.urandom(16)
+    iv = os.urandom(12)
     key = PBKDF2HMAC(hashes.SHA256(), 32, salt, ITER).derive(pin.encode())
     ct = AESGCM(key).encrypt(iv, json.dumps(obj, ensure_ascii=False).encode(), None)
     b = lambda x: base64.b64encode(x).decode()

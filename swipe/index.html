@@ -59,7 +59,7 @@ p.note{color:var(--muted);font-size:.85rem;line-height:1.5}
   <form id="pinForm" style="display:flex;gap:8px;width:100%;max-width:320px"><input type="password" id="pin" inputmode="numeric" autocomplete="current-password" placeholder="PIN" style="flex:1;background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:12px;font:inherit;text-align:center;letter-spacing:.3em"><button class="btn">Öffnen</button></form>
   <p class="note" id="pinMsg"></p>
 </div>
-<header><div class="logo">DA<span>Z</span>ER <small style="font-weight:600;letter-spacing:0;font-size:.9rem;color:var(--muted)">Swipe</small></div><div class="meta" id="meta"></div></header>
+<header><div class="logo">DA<span>Z</span>ER <small style="font-weight:600;letter-spacing:0;font-size:.9rem;color:var(--muted)">Swipe</small></div><div class="meta"><span id="meta"></span><br><button class="x" id="bScan" style="font-size:.8rem;color:var(--red);font-weight:600;padding:2px 0">↻ Jetzt scannen</button></div></header>
 <nav><button data-tab="swipe" class="on">Swipen</button><button data-tab="picks">Auswahl <b id="nPicks">0</b></button><button data-tab="lists">Playlists</button><button data-tab="artists">Künstler</button></nav>
 
 <section id="swipe" class="on">
@@ -104,21 +104,26 @@ const norm=s=>s.toLowerCase().normalize('NFKD').replace(/[^\w& ]/g,' ').replace(
 const matches=t=>{const n=' '+norm(t.title)+' ';return artists.filter(a=>n.includes(' '+norm(a).trim()+' '))};
 const cleanTitle=t=>t.replace(/&amp;/g,'&').replace(/\s*[|｜]\s*Official.*$/i,'').replace(/\s*\((Official|Hardstyle)[^)]*\)/gi,'').trim();
 
-let C={};
+let C={}, vaultKey=null;
 const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function unlock(pin,rawKey){
   const v=await fetch('vault.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('Noch keine Daten. Der erste Scan ist noch nicht gelaufen.');return r.json()});
   let key;
-  if(rawKey)key=await crypto.subtle.importKey('raw',unb64(rawKey),'AES-GCM',true,['decrypt']);
+  if(rawKey)key=await crypto.subtle.importKey('raw',unb64(rawKey),'AES-GCM',true,['encrypt','decrypt']);
   else{const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveKey']);
-    key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:unb64(v.salt),iterations:v.iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},true,['decrypt'])}
+    key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:unb64(v.salt),iterations:v.iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},true,['encrypt','decrypt'])}
   const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(v.iv)},key,unb64(v.data)).catch(()=>{throw new Error('PIN falsch.')});
   sessionStorage.setItem('dz.key',btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.exportKey('raw',key)))));
+  vaultKey=key;
   return JSON.parse(new TextDecoder().decode(pt));
 }
+function setData(d){
+  C=d.config;tracks=d.tracks;generated=d.generated;
+  $('#meta').innerHTML=`${tracks.length} Tracks · letzte ${d.days} Tage<br>Stand ${new Date(d.generated).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}`;
+}
+let generated=null;
 async function init(d){
-  artists=artists||[];C=d.config;tracks=d.tracks;$('#lock').remove();
-  $('#meta').innerHTML=`${tracks.length} Tracks · letzte ${d.days} Tage<br>Stand ${new Date(d.generated).toLocaleDateString('de-DE')}`;
+  artists=artists||[];setData(d);$('#lock').remove();
   $('#onlyArtists').checked=load('dz.only',false);
   renderAll();
 }
@@ -320,6 +325,39 @@ $('#bReload').onclick=()=>renderPl(true);$('#bPlAdd').onclick=addByLink;$('#plLi
 $('#bOld').onclick=()=>plData[plCur]&&confirmRemove(plData[plCur].filter(isOld));
 $('#plList').onclick=e=>{const k=e.target.dataset.rm;if(k)confirmRemove(plData[plCur].filter(x=>x.key===k))};
 document.querySelector('nav button[data-tab=lists]').addEventListener('click',()=>renderPl());
+
+// ---------- Scan aus der App starten (GitHub workflow_dispatch) ----------
+// Der GitHub-Token liegt nur in diesem Browser, verschlüsselt mit dem PIN-Schlüssel.
+const GH='https://api.github.com/repos/dazer-music/dazer-music.github.io/actions';
+async function ghToken(){
+  const st=load('dz.gh',null);
+  if(st)try{return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(st.iv)},vaultKey,unb64(st.data)))}catch{}
+  const t=(prompt('GitHub-Token einfügen (einmalig, wird nur verschlüsselt in diesem Browser gespeichert):')||'').trim();if(!t)return null;
+  const iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},vaultKey,new TextEncoder().encode(t));
+  const b=x=>btoa(String.fromCharCode(...new Uint8Array(x)));save('dz.gh',{iv:b(iv),data:b(ct)});return t;
+}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function runScan(){
+  const btn=$('#bScan'),say=t=>btn.textContent=t;
+  const t=await ghToken();if(!t)return;btn.disabled=true;
+  const h={Authorization:'Bearer '+t,Accept:'application/vnd.github+json'};
+  try{
+    const since=new Date(Date.now()-5000).toISOString();
+    const r=await fetch(GH+'/workflows/weekly-scan.yml/dispatches',{method:'POST',headers:h,body:JSON.stringify({ref:'main'})});
+    if(r.status===401||r.status===403||r.status===404){localStorage.removeItem('dz.gh');throw new Error('Token ungültig oder ohne Rechte, bitte neu eingeben.')}
+    if(!r.ok)throw new Error('GitHub '+r.status);
+    say('Scan läuft…');let run=null;
+    for(let i=0;i<60;i++){await sleep(10000);
+      const d=await fetch(`${GH}/workflows/weekly-scan.yml/runs?event=workflow_dispatch&per_page=1&created=>=${since.slice(0,19)}Z`,{headers:h}).then(r=>r.json());
+      run=d.workflow_runs?.[0];if(run?.status==='completed')break}
+    if(run?.conclusion!=='success')throw new Error('Scan fehlgeschlagen'+(run?' ('+run.conclusion+')':''));
+    say('Wird veröffentlicht…');
+    for(let i=0;i<30;i++){await sleep(15000);
+      try{const d=await unlock(null,sessionStorage.getItem('dz.key'));if(d.generated!==generated){setData(d);renderAll();say('✓ Aktualisiert');btn.disabled=false;return}}catch{}}
+    throw new Error('Scan fertig, Seite noch nicht aktualisiert. Später neu laden.');
+  }catch(e){say('↻ Jetzt scannen');btn.disabled=false;alert(e.message)}
+}
+$('#bScan').onclick=runScan;
 async function start(pin){
   try{await init(await unlock(pin,pin?null:sessionStorage.getItem('dz.key')));await spCallback();await matchSpotify()}
   catch(e){sessionStorage.removeItem('dz.key');$('#pinMsg').textContent=e.message;$('#pin').value=''}
