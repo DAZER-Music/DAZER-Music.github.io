@@ -17,11 +17,13 @@ nav button{flex:1;background:var(--panel);color:var(--muted);border:1px solid va
 nav button.on{color:var(--text);border-color:var(--red)}
 nav b{color:var(--red)}
 section{display:none;flex:1}section.on{display:flex;flex-direction:column}
-#deck{position:relative;flex:1;min-height:440px}
+#deck{position:relative;height:200px;margin-top:12px}
+#vid{border-radius:16px;overflow:hidden;border:1px solid var(--line)}
+#vid img{position:absolute;inset:0}#vid .play.off,#vid img.off{display:none}#ytp{position:absolute;inset:0;width:100%;height:100%}
 .card{position:absolute;inset:0;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;touch-action:pan-y;user-select:none;will-change:transform}
-.card.back{transform:scale(.95) translateY(14px);opacity:.6}
-.card.fly{transition:transform .3s ease-out,opacity .3s}
-.card.snap{transition:transform .2s ease-out}
+.card{transition:transform .25s ease-out,opacity .25s}.card.drag{transition:none}
+.card.back{transform:scale(.95) translateY(10px);opacity:.6;pointer-events:none}
+.card.fly{opacity:0}
 .video{aspect-ratio:16/9;background:#000;position:relative}
 .video iframe,.video img{width:100%;height:100%;border:0;display:block;object-fit:cover}
 .play{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.35);cursor:pointer;color:#fff;font-size:3rem}
@@ -64,6 +66,7 @@ p.note{color:var(--muted);font-size:.85rem;line-height:1.5}
 
 <section id="swipe" class="on">
   <label class="tg"><input type="checkbox" id="onlyArtists"> Nur Tracks meiner Künstler</label>
+  <div class="video" id="vid"><div id="ytp"></div><img id="thumb" alt=""><div class="play" id="playBtn" title="Reinhören (Leertaste)">▶</div></div>
   <div id="deck"></div>
   <div class="controls"><button class="no" id="bNo" title="Nein (←)">✕</button><button class="undo" id="bUndo" title="Rückgängig (Backspace)">↺</button><button class="yes" id="bYes" title="Ja, in Playlist (→)">♥</button></div>
 </section>
@@ -78,7 +81,7 @@ p.note{color:var(--muted);font-size:.85rem;line-height:1.5}
 </section>
 
 <section id="lists">
-  <div class="row"><button class="btn ghost on" data-pl="sp">Spotify</button><button class="btn ghost" data-pl="yt">YouTube</button><button class="btn ghost" id="bReload" title="Neu laden">↻</button></div>
+  <div class="row"><button class="btn ghost on" data-pl="sp">Spotify</button><button class="btn ghost" data-pl="yt">YouTube</button><button class="btn ghost" id="bReload" title="Neu laden">↻</button><select id="plSort" style="background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:0 8px;font:inherit"><option value="pos">Playlist-Reihenfolge</option><option value="new">Neueste zuerst</option><option value="old">Älteste zuerst</option></select></div>
   <div class="row"><input type="text" id="plLink" placeholder="Track per Link hinzufügen (Spotify- oder YouTube-Link)"><button class="btn" id="bPlAdd">+</button></div>
   <div class="row"><button class="btn ghost" id="bOld">Älter als 1 Monat entfernen…</button></div>
   <p class="note" id="plMsg"></p>
@@ -125,48 +128,74 @@ let generated=null;
 async function init(d){
   artists=artists||[];setData(d);$('#lock').remove();
   $('#onlyArtists').checked=load('dz.only',false);
-  renderAll();
+  renderAll();initPlayer();
 }
+// Künstler-Treffer einmal pro Künstlerliste berechnen statt bei jedem Render
+let hitCache=new Map(),hitKey='';
+function hitsOf(t){const k=artists.join('|');if(k!==hitKey){hitCache=new Map();hitKey=k}
+  if(!hitCache.has(t.id))hitCache.set(t.id,matches(t));return hitCache.get(t.id)}
 function queue(){
-  let q=tracks.filter(t=>!decisions[t.id]).map(t=>({...t,hits:matches(t)}));
+  let q=tracks.filter(t=>!decisions[t.id]).map(t=>({...t,hits:hitsOf(t)}));
   if($('#onlyArtists').checked)q=q.filter(t=>t.hits.length);
   return q.sort((a,b)=>(b.hits.length>0)-(a.hits.length>0)||b.views-a.views);
 }
+function cardEl(t,back){
+  const el=document.createElement('div');el.className='card'+(back?' back':'');el.dataset.id=t.id;
+  el.innerHTML=`<div class="stamp yes">JA</div><div class="stamp no">NEIN</div>
+    <div class="info"><h2>${esc(cleanTitle(t.title))}</h2>
+    <div class="tags">${t.hits.map(a=>`<span class="star">★ ${esc(a)}</span>`).join('')}<span>${esc(t.channel)}</span><span>${fmt(t.views)} Views</span><span>${new Date(t.published).toLocaleDateString('de-DE')}</span><span>${Math.floor(t.duration/60)}:${String(t.duration%60).padStart(2,'0')}</span></div>
+    <div class="hint">→ Playlist · ← weg</div></div>`;
+  return el;
+}
+let q0=[];
 function renderDeck(){
-  const q=queue(), deck=$('#deck');deck.innerHTML='';
-  if(!q.length){deck.innerHTML=`<div class="empty">Alles durchgeswiped. 🎉<br>Deine Auswahl findest du unter „Auswahl“.<br>Neue Tracks kommen mit dem nächsten Wochen-Scan.</div>`;return}
-  q.slice(0,2).reverse().forEach((t,i,arr)=>{
-    const top=i===arr.length-1, el=document.createElement('div');
-    el.className='card'+(top?'':' back');el.dataset.id=t.id;
-    el.innerHTML=`<div class="stamp yes">JA</div><div class="stamp no">NEIN</div>
-      <div class="video"><img src="https://i.ytimg.com/vi/${t.id}/hqdefault.jpg" alt=""><div class="play" title="Reinhören">▶</div></div>
-      <div class="info"><h2>${esc(cleanTitle(t.title))}</h2>
-      <div class="tags">${t.hits.map(a=>`<span class="star">★ ${esc(a)}</span>`).join('')}<span>${esc(t.channel)}</span><span>${fmt(t.views)} Views</span><span>${new Date(t.published).toLocaleDateString('de-DE')}</span><span>${Math.floor(t.duration/60)}:${String(t.duration%60).padStart(2,'0')}</span></div>
-      <div class="hint">▶ antippen zum Reinhören · hier wischen: rechts = Playlist, links = weg</div></div>`;
-    deck.appendChild(el);
-    if(top){el.querySelector('.play').onclick=()=>play(el,t);drag(el)}
-  });
+  q0=queue();const deck=$('#deck');deck.innerHTML='';
+  if(!q0.length){deck.innerHTML=`<div class="empty">Alles durchgeswiped. 🎉<br>Deine Auswahl findest du unter „Auswahl“.<br>Neue Tracks kommen mit dem nächsten Scan.</div>`;showTrack(null);return}
+  if(q0[1])deck.appendChild(cardEl(q0[1],true));
+  const top=cardEl(q0[0]);deck.appendChild(top);drag(top);showTrack(q0[0]);
 }
-function play(el,t){
-  const start=Math.min(60,Math.floor(t.duration/3));
-  el.querySelector('.video').innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${t.id}?autoplay=1&start=${start}&rel=0&playsinline=1" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
+// ---------- Ein YouTube-Player für alle Tracks (wird nur umgeschaltet, nie neu gebaut) ----------
+let player=null,playerReady=false,listening=false,curT=null;
+const startAt=t=>Math.min(60,Math.floor(t.duration/3));
+function initPlayer(){
+  window.onYouTubeIframeAPIReady=()=>{player=new YT.Player('ytp',{host:'https://www.youtube-nocookie.com',width:'100%',height:'100%',
+    playerVars:{playsinline:1,rel:0,modestbranding:1},events:{onReady:()=>{playerReady=true;const t=curT;curT=null;if(t)showTrack(t)},
+    onStateChange:e=>{if(e.data===YT.PlayerState.PLAYING){listening=true;overlay()}}}})};
+  const sc=document.createElement('script');sc.src='https://www.youtube.com/iframe_api';document.head.appendChild(sc);
 }
+function overlay(){$('#playBtn').classList.toggle('off',listening);$('#thumb').classList.toggle('off',listening&&playerReady)}
+function showTrack(t){
+  if(t&&curT&&t.id===curT.id&&playerReady)return;
+  curT=t;
+  if(!t){$('#thumb').src='';if(playerReady)player.stopVideo();return}
+  $('#thumb').src=`https://i.ytimg.com/vi/${t.id}/hqdefault.jpg`;
+  const nx=q0[1];if(nx)new Image().src=`https://i.ytimg.com/vi/${nx.id}/hqdefault.jpg`; // nächstes Bild vorladen
+  if(playerReady){const o={videoId:t.id,startSeconds:startAt(t)};listening?player.loadVideoById(o):player.cueVideoById(o)}
+  overlay();
+}
+$('#playBtn').onclick=()=>{if(!playerReady||!curT)return;listening=true;player.playVideo();overlay()};
 function drag(el){
-  const area=el.querySelector('.info');let x0=null,dx=0;
-  area.onpointerdown=e=>{x0=e.clientX;dx=0;area.setPointerCapture(e.pointerId);el.classList.remove('snap')};
-  area.onpointermove=e=>{if(x0===null)return;dx=e.clientX-x0;el.style.transform=`translateX(${dx}px) rotate(${dx/18}deg)`;
-    el.querySelector('.yes').style.opacity=Math.max(0,dx/100);el.querySelector('.no').style.opacity=Math.max(0,-dx/100)};
-  area.onpointerup=area.onpointercancel=()=>{if(x0===null)return;x0=null;
-    if(Math.abs(dx)>100)decide(dx>0?'yes':'no');else{el.classList.add('snap');el.style.transform='';el.querySelectorAll('.stamp').forEach(s=>s.style.opacity=0)}};
+  const area=el.querySelector('.info'),yes=el.querySelector('.stamp.yes'),no=el.querySelector('.stamp.no');let x0=null,dx=0,raf=0;
+  const paint=()=>{raf=0;el.style.transform=`translate3d(${dx}px,0,0) rotate(${dx/18}deg)`;yes.style.opacity=Math.max(0,dx/100);no.style.opacity=Math.max(0,-dx/100)};
+  area.onpointerdown=e=>{x0=e.clientX;dx=0;area.setPointerCapture(e.pointerId);el.classList.add('drag')};
+  area.onpointermove=e=>{if(x0===null)return;dx=e.clientX-x0;if(!raf)raf=requestAnimationFrame(paint)};
+  area.onpointerup=area.onpointercancel=()=>{if(x0===null)return;x0=null;el.classList.remove('drag');
+    if(Math.abs(dx)>90)decide(dx>0?'yes':'no');else{el.style.transform='';yes.style.opacity=no.style.opacity=0}};
 }
 function decide(v){
-  const el=$('#deck .card:not(.back)');if(!el)return;
+  const el=$('#deck .card:not(.back):not(.fly)');if(!el)return;
   const id=el.dataset.id;decisions[id]={v,at:new Date().toISOString()};save('dz.decisions',decisions);undoStack.push(id);
-  el.classList.add('fly');el.querySelector('.'+v).style.opacity=1;
-  el.style.transform=`translateX(${v==='yes'?'':'-'}140%) rotate(${v==='yes'?20:-20}deg)`;
-  setTimeout(renderAll,250);
+  el.querySelector('.stamp.'+v).style.opacity=1;el.classList.add('fly');
+  el.style.transform=`translate3d(${v==='yes'?'':'-'}130%,0,0) rotate(${v==='yes'?18:-18}deg)`;
+  setTimeout(()=>el.remove(),260);
+  // Nächste Karte sofort nach vorn holen, ohne das Deck neu zu bauen
+  q0=q0.filter(t=>t.id!==id);const deck=$('#deck'),back=deck.querySelector('.card.back');
+  if(back){back.classList.remove('back');drag(back)}
+  if(q0[1])deck.insertBefore(cardEl(q0[1],true),deck.firstChild);
+  if(!q0.length)setTimeout(renderDeck,260);else showTrack(q0[0]);
+  $('#nPicks').textContent=picks().filter(t=>!decisions[t.id].added).length;
 }
-function undo(){const id=undoStack.pop()||Object.keys(decisions).sort((a,b)=>decisions[b].at.localeCompare(decisions[a].at))[0];if(!id)return;delete decisions[id];save('dz.decisions',decisions);renderAll()}
+function undo(){const id=undoStack.pop()||Object.keys(decisions).sort((a,b)=>decisions[b].at.localeCompare(decisions[a].at))[0];if(!id)return;delete decisions[id];save('dz.decisions',decisions);renderDeck();renderPicks()}
 function picks(){return tracks.filter(t=>decisions[t.id]?.v==='yes')}
 function renderPicks(){
   const p=picks();$('#nPicks').textContent=p.filter(t=>!decisions[t.id].added).length;
@@ -191,7 +220,7 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.query
 $('#bYes').onclick=()=>decide('yes');$('#bNo').onclick=()=>decide('no');$('#bUndo').onclick=undo;
 $('#onlyArtists').onchange=e=>{save('dz.only',e.target.checked);renderDeck()};
 document.onkeydown=e=>{if(e.target.matches('input,[contenteditable]')||!$('#swipe').classList.contains('on'))return;
-  if(e.key==='ArrowRight')decide('yes');else if(e.key==='ArrowLeft')decide('no');else if(e.key==='Backspace')undo();else if(e.key===' '){e.preventDefault();$('#deck .card:not(.back) .play')?.click()}};
+  if(e.key==='ArrowRight')decide('yes');else if(e.key==='ArrowLeft')decide('no');else if(e.key==='Backspace')undo();else if(e.key===' '){e.preventDefault();if(listening&&playerReady){const st=player.getPlayerState();st===1?player.pauseVideo():player.playVideo()}else $('#playBtn').click()}};
 $('#pickList').onclick=async e=>{const {id,nosp,setsp}=e.target.dataset;
   if(setsp){const u=prompt('Spotify-Link des richtigen Tracks einfügen:');const m=u&&u.match(/track[\/:]([A-Za-z0-9]{22})/);if(!m)return;
     if(!tok.sp){msg('Bitte zuerst Spotify verbinden.');return}
@@ -226,12 +255,12 @@ async function spCallback(){
   if(q.get('error')||q.get('state')!==ss.getItem('dz.state')){msg('Spotify-Login abgebrochen.');return}
   const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
     body:new URLSearchParams({grant_type:'authorization_code',code:q.get('code'),redirect_uri:REDIRECT,client_id:C.spotifyClientId,code_verifier:ss.getItem('dz.pkce')})}).then(r=>r.json());
-  if(r.access_token){tok.sp=r.access_token;ss.setItem('dz.sp',tok.sp);$('nav button[data-tab=picks]').click();matchSpotify()}else msg('Spotify-Login fehlgeschlagen: '+(r.error_description||r.error));
+  if(r.access_token){tok.sp=r.access_token;ss.setItem('dz.sp',tok.sp);$(`nav button[data-tab=${ss.getItem('dz.tab')||'picks'}]`).click();ss.removeItem('dz.tab');matchSpotify()}else msg('Spotify-Login fehlgeschlagen: '+(r.error_description||r.error));
 }
 function ytLogin(){
   if(!window.google?.accounts){msg('Google-Login lädt noch, bitte gleich nochmal.');return}
   google.accounts.oauth2.initTokenClient({client_id:C.googleClientId,scope:'https://www.googleapis.com/auth/youtube',
-    callback:r=>{if(r.access_token){tok.yt=r.access_token;ss.setItem('dz.yt',tok.yt);renderPicks()}else msg('YouTube-Login fehlgeschlagen.')}}).requestAccessToken();
+    callback:r=>{if(r.access_token){tok.yt=r.access_token;ss.setItem('dz.yt',tok.yt);renderPicks();if($('#lists').classList.contains('on'))renderPl()}else msg('YouTube-Login fehlgeschlagen.')}}).requestAccessToken();
 }
 async function api(kind,url,opt={}){
   const r=await fetch(url,{...opt,headers:{Authorization:'Bearer '+tok[kind],'Content-Type':'application/json',...opt.headers}});
@@ -275,22 +304,33 @@ $('#bSp').onclick=()=>tok.sp?matchSpotify():spLogin();$('#bYt').onclick=ytLogin;
 // ---------- Tab Playlists: anzeigen, per Link hinzufügen, entfernen ----------
 let plCur='sp', plData={sp:null,yt:null};
 const MONTH=30*864e5, isOld=x=>Date.now()-new Date(x.added)>MONTH, isDazer=x=>/dazer/i.test(x.title);
+const dur=ms=>ms?`${Math.floor(ms/60000)}:${String(Math.floor(ms/1000)%60).padStart(2,'0')}`:'';
 async function loadPl(kind){
   if(!tok[kind]){plData[kind]=null;return}
   const out=[];
   if(kind==='sp'){let u=`https://api.spotify.com/v1/playlists/${C.spotifyPlaylist}/items?limit=50`;
-    while(u){const r=await api('sp',u);r.items.forEach(i=>{const t=i.item||i.track;if(t)out.push({key:t.uri,uri:t.uri,title:`${t.artists?.map(a=>a.name).join(', ')} – ${t.name}`,added:i.added_at,url:t.external_urls?.spotify,img:t.album?.images?.at(-1)?.url})});u=r.next}}
+    while(u){const r=await api('sp',u);r.items.forEach(i=>{const t=i.item||i.track||{};
+      out.push({pos:out.length+1,key:'sp'+out.length,uri:t.uri,name:t.name||'(nicht verfügbar)',artist:(t.artists||[]).map(a=>a.name).join(', '),title:`${(t.artists||[]).map(a=>a.name).join(', ')} – ${t.name||''}`,
+        added:i.added_at,url:t.external_urls?.spotify,img:t.album?.images?.at(-1)?.url,len:dur(t.duration_ms),gone:!t.uri})});
+      u=r.next;$('#plMsg').textContent=`Lade… ${out.length}`}}
   else{let pt='';do{const r=await api('yt','https://www.googleapis.com/youtube/v3/playlistItems?'+new URLSearchParams({part:'snippet,contentDetails',playlistId:C.youtubePlaylist,maxResults:50,...(pt?{pageToken:pt}:{})}));
-    r.items.forEach(i=>out.push({key:i.id,itemId:i.id,videoId:i.contentDetails.videoId,title:i.snippet.title,added:i.snippet.publishedAt,url:'https://youtu.be/'+i.contentDetails.videoId,img:i.snippet.thumbnails?.default?.url}));pt=r.nextPageToken}while(pt)}
-  plData[kind]=out.sort((a,b)=>b.added.localeCompare(a.added));
+    r.items.forEach(i=>{const sn=i.snippet,gone=/^(Private|Deleted) video$/.test(sn.title);
+      out.push({pos:out.length+1,key:i.id,itemId:i.id,videoId:i.contentDetails.videoId,name:sn.title,artist:(sn.videoOwnerChannelTitle||'').replace(/ - Topic$/,''),title:sn.title,
+        added:sn.publishedAt,url:'https://youtu.be/'+i.contentDetails.videoId,img:sn.thumbnails?.default?.url,len:'',gone})});
+    pt=r.nextPageToken;$('#plMsg').textContent=`Lade… ${out.length}`}while(pt)}
+  plData[kind]=out;
 }
 async function renderPl(reload){
-  const k=plCur;document.querySelectorAll('[data-pl]').forEach(b=>b.classList.toggle('on',b.dataset.pl===k));
-  if(!tok[k]){$('#plList').innerHTML=`<li class="empty">Erst ${k==='sp'?'Spotify':'YouTube'} im Tab „Auswahl“ verbinden.</li>`;return}
-  try{if(reload||!plData[k]){$('#plMsg').textContent='Lade…';await loadPl(k)}$('#plMsg').textContent=`${plData[k].length} Tracks in der ${k==='sp'?'Spotify':'YouTube'}-Playlist`}catch(e){$('#plMsg').textContent=e.message;return}
-  $('#plList').innerHTML=plData[k].map(x=>`<li>${x.img?`<img src="${esc(x.img)}" alt="">`:''}<div class="t"><a href="${esc(x.url||'#')}" target="_blank" rel="noopener" style="color:var(--text);font-size:.9rem;font-weight:400">${esc(x.title)}</a>
-    <small class="age ${isOld(x)?'old':''}">hinzugefügt ${new Date(x.added).toLocaleDateString('de-DE')}${isOld(x)?' · älter als 1 Monat':''}</small></div>
-    ${isDazer(x)?'<span class="lock" title="DAZER-Track, geschützt">🔒</span>':`<button class="x" data-rm="${esc(x.key)}" title="Aus Playlist entfernen">✕</button>`}</li>`).join('')||'<li class="empty">Playlist ist leer.</li>';
+  const k=plCur,name=k==='sp'?'Spotify':'YouTube';document.querySelectorAll('[data-pl]').forEach(b=>b.classList.toggle('on',b.dataset.pl===k));
+  if(!tok[k]){$('#plMsg').textContent='';$('#plList').innerHTML=`<li class="empty">Um deine ${name}-Playlist zu sehen, melde dich an.<br><br><button class="btn" id="plConnect">Mit ${name} verbinden</button></li>`;
+    $('#plConnect').onclick=()=>{sessionStorage.setItem('dz.tab','lists');k==='sp'?spLogin():ytLogin()};return}
+  try{if(reload||!plData[k]){$('#plMsg').textContent='Lade…';await loadPl(k)}}catch(e){$('#plMsg').textContent='Fehler: '+e.message;return}
+  let list=[...plData[k]];const sort=$('#plSort').value;
+  if(sort==='new')list.sort((a,b)=>b.added.localeCompare(a.added));else if(sort==='old')list.sort((a,b)=>a.added.localeCompare(b.added));
+  $('#plMsg').textContent=`${plData[k].length} Tracks in deiner ${name}-Playlist · ${plData[k].filter(isOld).length} älter als 1 Monat`;
+  $('#plList').innerHTML=list.map(x=>`<li${x.gone?' style="opacity:.5"':''}><span class="age" style="width:26px;text-align:right">${x.pos}</span>${x.img?`<img src="${esc(x.img)}" alt="" style="width:${k==='sp'?'44px;aspect-ratio:1':'64px'}">`:''}<div class="t"><a href="${esc(x.url||'#')}" target="_blank" rel="noopener" style="color:var(--text);font-size:.9rem;font-weight:600;margin:0">${esc(x.name)}</a>
+    <small>${esc(x.artist)}${x.len?' · '+x.len:''}</small><small class="age ${isOld(x)?'old':''}">hinzugefügt ${new Date(x.added).toLocaleDateString('de-DE')}${isOld(x)?' · älter als 1 Monat':''}</small></div>
+    ${isDazer(x)?'<span class="lock" title="DAZER-Track, geschützt">🔒</span>':(k==='sp'&&!x.uri)?'':`<button class="x" data-rm="${esc(x.key)}" title="Aus Playlist entfernen">✕</button>`}</li>`).join('')||'<li class="empty">Playlist ist leer.</li>';
 }
 async function removeFromPl(kind,list){
   if(kind==='yt'){for(const x of list)await api('yt','https://www.googleapis.com/youtube/v3/playlistItems?id='+encodeURIComponent(x.itemId),{method:'DELETE'})}
@@ -301,8 +341,7 @@ async function removeFromPl(kind,list){
 async function confirmRemove(list){
   const k=plCur,name=k==='sp'?'Spotify':'YouTube';list=list.filter(x=>!isDazer(x));if(!list.length){$('#plMsg').textContent='Nichts zu entfernen.';return}
   if(!confirm(`${list.length} Track${list.length>1?'s':''} aus deiner ${name}-Playlist entfernen?\n\n${list.map(x=>'• '+x.title).join('\n')}`))return;
-  try{await removeFromPl(k,list);$('#plMsg').textContent=`${list.length} entfernt.`}catch(e){$('#plMsg').textContent='Fehler: '+e.message}
-  renderPl();
+  try{await removeFromPl(k,list);await renderPl(true);$('#plMsg').textContent=`${list.length} entfernt ✓ · `+$('#plMsg').textContent}catch(e){$('#plMsg').textContent='Fehler: '+e.message}
 }
 async function addByLink(){
   const v=$('#plLink').value.trim();const sp=v.match(/track[\/:]([A-Za-z0-9]{22})/),yt=v.match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/);
@@ -321,7 +360,7 @@ async function addByLink(){
   }catch(e){$('#plMsg').textContent='Fehler: '+e.message}
 }
 document.querySelectorAll('[data-pl]').forEach(b=>b.onclick=()=>{plCur=b.dataset.pl;renderPl()});
-$('#bReload').onclick=()=>renderPl(true);$('#bPlAdd').onclick=addByLink;$('#plLink').onkeydown=e=>{if(e.key==='Enter')addByLink()};
+$('#bReload').onclick=()=>renderPl(true);$('#plSort').onchange=()=>renderPl();$('#bPlAdd').onclick=addByLink;$('#plLink').onkeydown=e=>{if(e.key==='Enter')addByLink()};
 $('#bOld').onclick=()=>plData[plCur]&&confirmRemove(plData[plCur].filter(isOld));
 $('#plList').onclick=e=>{const k=e.target.dataset.rm;if(k)confirmRemove(plData[plCur].filter(x=>x.key===k))};
 document.querySelector('nav button[data-tab=lists]').addEventListener('click',()=>renderPl());
